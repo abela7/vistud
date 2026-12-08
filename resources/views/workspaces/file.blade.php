@@ -8,7 +8,7 @@
     use Illuminate\Support\Carbon;
 
     $content = route('files.content', $file->id);
-    $openWith = ['document' => 'Word, Pages or LibreOffice', 'slides' => 'PowerPoint, Keynote or LibreOffice', 'spreadsheet' => 'Excel, Numbers or LibreOffice'][$file->kind] ?? 'an app on your device';
+    $openWith = ['document' => 'Word, Pages or LibreOffice', 'slides' => 'PowerPoint, Keynote or LibreOffice', 'spreadsheet' => 'Excel, Numbers or LibreOffice', 'book' => 'a reading app such as Apple Books, Google Play Books or Calibre'][$file->kind] ?? 'an app on your device';
     $hasPreview = $file->trashedAt === null && ($file->previewable() || $officePreview !== null || $markdown !== null);
     $split = request()->boolean('split');
     // Pictures have their own zoom (image-viewer.js); a PDF, an office preview, Markdown and text use the bar below.

@@ -48,7 +48,7 @@ final readonly class FileDetails
 
     public function icon(): string
     {
-        return ['pdf' => 'file-text', 'document' => 'file-text', 'slides' => 'presentation', 'spreadsheet' => 'file-spreadsheet', 'text' => 'file', 'image' => 'file-image'][$this->kind] ?? 'file';
+        return ['pdf' => 'file-text', 'document' => 'file-text', 'slides' => 'presentation', 'spreadsheet' => 'file-spreadsheet', 'text' => 'file', 'image' => 'file-image', 'book' => 'book-open'][$this->kind] ?? 'file';
     }
 
     public function placeKey(): string

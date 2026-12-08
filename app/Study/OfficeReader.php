@@ -867,6 +867,90 @@ final class OfficeReader
         return $facts;
     }
 
+    // ---------- EPUB books ----------
+
+    /** Chapters read from one book, at most (a long book's notes and indexes need not all go to the tutor). */
+    private const BOOK_CHAPTERS = 400;
+
+    /** Characters read from one book, at most. */
+    private const BOOK_CHARS = 2_000_000;
+
+    /**
+     * An EPUB book (the owner's ask, 2026-12-08): its chapters in reading order (the spine of its package file), each
+     * as plain text in parts, with its title and author. Scripts and styles are dropped; nothing in it is ever run.
+     */
+    public static function epub(string $path): OfficeRead
+    {
+        $zip = self::open($path);
+        try {
+            $container = self::xpath(self::part($zip, 'META-INF/container.xml'));
+            $packagePath = $container === null ? '' : trim((string) $container->evaluate('string(//*[local-name()="rootfile"][1]/@full-path)'));
+            $package = $packagePath === '' ? null : self::xpath(self::part($zip, $packagePath));
+            if ($package === null) {
+                throw new RuntimeException('Not a readable EPUB book.');
+            }
+            $facts = [];
+            foreach (['title' => 'title', 'author' => 'creator', 'subject' => 'subject'] as $key => $name) {
+                $value = trim((string) $package->evaluate('string(//*[local-name()="metadata"]/*[local-name()="'.$name.'"][1])'));
+                if ($value !== '') {
+                    $facts[$key] = mb_substr($value, 0, 150);
+                }
+            }
+            $items = [];
+            foreach ($package->query('//*[local-name()="manifest"]/*[local-name()="item"]') ?: [] as $item) {
+                $items[$item->getAttribute('id')] = $item->getAttribute('href');
+            }
+            $folder = str_contains($packagePath, '/') ? substr($packagePath, 0, strrpos($packagePath, '/') + 1) : '';
+            $pages = [];
+            $chars = 0;
+            $chapters = 0;
+            foreach ($package->query('//*[local-name()="spine"]/*[local-name()="itemref"]') ?: [] as $ref) {
+                $href = $items[$ref->getAttribute('idref')] ?? null;
+                if ($href === null || $chapters >= self::BOOK_CHAPTERS || $chars >= self::BOOK_CHARS) {
+                    continue;
+                }
+                $text = self::chapterText(self::part($zip, self::bookPath($folder, rawurldecode((string) strtok($href, '#')))));
+                if ($text === '') {
+                    continue;
+                }
+                $chapters++;
+                $chars += mb_strlen($text);
+                array_push($pages, ...FileTexts::parts($text));
+            }
+            $facts['chapters'] = $chapters;
+
+            return new OfficeRead($pages, 'part', facts: $facts);
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /** A chapter's XHTML as plain text: headings and paragraphs on their own lines, scripts and styles left out. */
+    private static function chapterText(string $xhtml): string
+    {
+        $xhtml = (string) preg_replace('#<(script|style|head)\b[^>]*>.*?</\1\s*>#is', ' ', $xhtml);
+        $xhtml = (string) preg_replace('#<(br|/p|/h[1-6]|/li|/div|/tr|/blockquote|/section)\b[^>]*>#i', "\n", $xhtml);
+        $text = html_entity_decode(strip_tags($xhtml), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = (string) preg_replace('/[ \t\x{00A0}]+/u', ' ', $text);
+
+        return trim((string) preg_replace("/\n\s*\n+/", "\n\n", $text));
+    }
+
+    /** A path inside the book, from the package file's folder: "../Text/ch1.xhtml" from "OEBPS/" is "Text/ch1.xhtml". */
+    private static function bookPath(string $folder, string $href): string
+    {
+        $parts = [];
+        foreach (explode('/', $folder.$href) as $part) {
+            if ($part === '..') {
+                array_pop($parts);
+            } elseif ($part !== '' && $part !== '.') {
+                $parts[] = $part;
+            }
+        }
+
+        return implode('/', $parts);
+    }
+
     // ---------- The package ----------
 
     private static function open(string $path): ZipArchive

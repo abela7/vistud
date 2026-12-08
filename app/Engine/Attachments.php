@@ -222,7 +222,7 @@ final class Attachments
             }
         }
 
-        if (in_array($ext, ['docx', 'pptx', 'xlsx'], true)) {
+        if (in_array($ext, ['docx', 'pptx', 'xlsx', 'epub'], true)) {
             return self::officeText($bytes, $ext, $maxChars);
         }
 
@@ -246,6 +246,7 @@ final class Attachments
             $read = match ($extension) {
                 'docx' => OfficeReader::docx($temp),
                 'pptx' => OfficeReader::pptx($temp),
+                'epub' => OfficeReader::epub($temp),
                 default => OfficeReader::xlsx($temp),
             };
         } catch (Throwable) {

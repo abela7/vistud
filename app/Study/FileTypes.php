@@ -26,6 +26,8 @@ final class FileTypes
         'xlsx' => ['spreadsheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Excel'],
         'xls' => ['spreadsheet', 'application/vnd.ms-excel', 'Excel'],
         'ods' => ['spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', 'Spreadsheet'],
+        // A book (the owner's ask, 2026-12-08): downloaded to read, and its chapters read as text; never shown or run.
+        'epub' => ['book', 'application/epub+zip', 'EPUB book'],
         'txt' => ['text', 'text/plain', 'Text'],
         'md' => ['text', 'text/markdown', 'Markdown'],
         'csv' => ['text', 'text/csv', 'CSV'],
@@ -96,7 +98,7 @@ final class FileTypes
     {
         $type = self::TYPES[$extension] ?? null;
         if ($type === null) {
-            Input::refuse(['file' => 'This kind of file can\'t be uploaded. Use PDF, Word, PowerPoint, Excel, OpenDocument, text or code (like .java, .sql, .py), or an image (PNG, JPG, GIF, WebP). Zip files are not taken.']);
+            Input::refuse(['file' => 'This kind of file can\'t be uploaded. Use PDF, Word, PowerPoint, Excel, OpenDocument, text or code (like .java, .sql, .py), an EPUB book, or an image (PNG, JPG, GIF, WebP). Zip files are not taken.']);
         }
 
         // Word, PowerPoint, Excel and OpenDocument files are ZIP files inside: without PHP's zip extension they
@@ -107,7 +109,7 @@ final class FileTypes
             return ['image', self::imageMime($path), $type[2]];
         }
 
-        if (in_array($extension, ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'], true) && ! class_exists(ZipArchive::class)) {
+        if (in_array($extension, ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'epub'], true) && ! class_exists(ZipArchive::class)) {
             Input::refuse(['file' => 'This computer can\'t check '.$type[2].' files yet: PHP\'s zip extension is off. Run php artisan vistud:doctor to see how to turn it on.']);
         }
 
@@ -115,6 +117,7 @@ final class FileTypes
             'pdf' => self::pdf($path),
             'docx', 'pptx', 'xlsx' => self::ooxml($path, self::OOXML_MAIN[$extension]),
             'odt', 'odp', 'ods' => self::odf($path, $type[1]),
+            'epub' => self::epub($path),
             'doc', 'ppt', 'xls' => self::ole($path),
             default => self::text($path),
         };
@@ -154,6 +157,19 @@ final class FileTypes
             if (str_ends_with(strtolower($name), 'vbaproject.bin') || str_contains(strtolower($name), '/activex/')) {
                 return 'This file contains macros, which ViStud doesn\'t accept. Save it without macros (as .docx, .pptx or .xlsx) and upload that.';
             }
+        }
+
+        return null;
+    }
+
+    /** A real EPUB: a zip whose first entry, stored uncompressed, says application/epub+zip, with its book index. */
+    private static function epub(string $path): ?string
+    {
+        $mime = 'application/epub+zip';
+        $names = self::zipEntries($path);
+        $head = (string) file_get_contents($path, length: 30 + 8 + strlen($mime));
+        if ($names === null || substr($head, 30, 8) !== 'mimetype' || substr($head, 38) !== $mime || ! in_array('META-INF/container.xml', $names, true)) {
+            return 'This file is not really an EPUB book.';
         }
 
         return null;

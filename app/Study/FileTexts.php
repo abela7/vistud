@@ -76,6 +76,7 @@ final class FileTexts
                 $file->extension === 'pptx' => OfficeReader::pptx($path()),
                 $file->extension === 'docx' => OfficeReader::docx($path()),
                 $file->extension === 'xlsx' => OfficeReader::xlsx($path()),
+                $file->extension === 'epub' => OfficeReader::epub($path()),
                 $file->kind === 'text' => new OfficeRead(self::parts((string) $this->files->textPreview($by, $id, 400_000)), 'part'),
                 FilePreviews::converts($file) => $this->viaPreview($by, $id),
                 default => null,
