@@ -98,12 +98,7 @@ else
   say "The settings file already exists: keeping it exactly as it is"
 fi
 
-cat > /usr/local/bin/vistud-compose <<EOF
-#!/bin/bash
-# Runs docker compose for ViStud with its settings file.
-exec docker compose -f $SRC/deploy/docker/compose.yml "\$@"
-EOF
-chmod 755 /usr/local/bin/vistud-compose
+install -m 755 "$SRC/deploy/docker/vistud-compose" /usr/local/bin/vistud-compose
 
 if command -v git > /dev/null && git -C "$SRC" rev-parse HEAD > /dev/null 2>&1; then
   git -C "$SRC" rev-parse HEAD > "$SRC/REVISION"

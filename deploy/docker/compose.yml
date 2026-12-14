@@ -85,6 +85,28 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
+  # Only where /opt/vistud/tunnel.env holds a token (vistud-compose turns the profile on): the web address reaches the
+  # box through Cloudflare, so the server needs no open web port. Its public hostname points at http://app:8080.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    env_file:
+      - path: /opt/vistud/tunnel.env
+        required: false
+    networks: [internal]
+    depends_on:
+      app:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    mem_limit: 128m
+    cpus: 0.5
+
 networks:
   internal:
     driver: bridge

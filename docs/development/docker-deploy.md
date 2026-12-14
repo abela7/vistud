@@ -79,6 +79,24 @@ bash /opt/vistud/src/deploy/docker/update.sh        # a newer version: fetch, re
 Secrets: never print `/opt/vistud/vistud.env` into a chat. Copy the `VISTUD_MASTER_KEY=` line and the two
 `VISTUD_ERASURE_LEDGER_*` lines to a password manager from your own screen; losing the master key loses all encrypted data.
 
+## Moving to another server
+
+Everything ViStud owns is in `/opt/vistud`, so a move is a stopped copy of that folder. As root on the **new** server
+(it needs Docker, 2.5 GB of free memory, and SSH access to the old server as root):
+
+```bash
+mkdir -p /opt/vistud && git clone -b claude/persistent-study-context-zsilo6 https://github.com/abela7/vistud.git /opt/vistud/src
+bash /opt/vistud/src/deploy/docker/move-in.sh prepare OLD_ADDRESS   # checks both servers and builds; the old site keeps running
+bash /opt/vistud/src/deploy/docker/move-in.sh move OLD_ADDRESS      # offline from here: copy, compare every file, start
+bash /opt/vistud/src/deploy/docker/move-in.sh tunnel                # the web address, through a private Cloudflare tunnel
+```
+
+If `move` fails at any point it starts the old site again and puts the half-made copy aside. After a move the old site
+stays stopped, with its data untouched; `move-in.sh back OLD_ADDRESS` returns to it (work done on the new server since
+stays there). Keep the old copy until the new server has its own backups, then delete it: it holds the master key.
+
+The tunnel's public hostname must point at `http://app:8080`. Its token is kept in `/opt/vistud/tunnel.env` (mode 600).
+
 ## What is not proven yet
 
 This setup has been written but not run on a server. The first build is the test. Known limits: mail is set to `log` (no

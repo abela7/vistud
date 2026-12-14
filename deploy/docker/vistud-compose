@@ -1,0 +1,6 @@
+#!/bin/bash
+# Runs docker compose for ViStud with its settings (installed as /usr/local/bin/vistud-compose by setup.sh and move-in.sh).
+# With a tunnel token on this server, the private Cloudflare tunnel runs beside the app (the `tunnel` service).
+ROOT="${VISTUD_ROOT:-/opt/vistud}"
+[ ! -f "$ROOT/tunnel.env" ] || export COMPOSE_PROFILES=tunnel
+exec docker compose -f "$ROOT/src/deploy/docker/compose.yml" "$@"
