@@ -49,7 +49,7 @@ final class ViStudServer extends Server
     public const CONTRACT = '0.5.0';
 
     /** laravel/mcp pages tools at 15 by default, and a chat app may read only the first page (plan §3.1). */
-    // Every tool on one page (63 of them, 2026-10-24): some chat apps never ask for a second page.
+    // Every tool on one page (64 of them, 2026-12-14): some chat apps never ask for a second page.
     public int $defaultPaginationLength = 100;
 
     public int $maxPaginationLength = 100;

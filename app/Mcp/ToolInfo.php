@@ -68,6 +68,7 @@ final class ToolInfo
         'create_course' => ['title' => 'Make a course', 'read_only' => false, 'destructive' => false, 'idempotent' => false, 'source' => 'native', 'course' => false, 'level' => 'write'],
         'create_note' => ['title' => 'Make a note', 'read_only' => false, 'destructive' => false, 'idempotent' => false, 'source' => 'native', 'course' => true, 'level' => 'write'],
         'create_assignment' => ['title' => 'Add an assignment, exam or class', 'read_only' => false, 'destructive' => false, 'idempotent' => false, 'source' => 'native', 'course' => true, 'level' => 'write'],
+        'set_assignment_status' => ['title' => 'Mark an assignment to do, in progress or done', 'read_only' => false, 'destructive' => false, 'idempotent' => true, 'source' => 'native', 'course' => true, 'level' => 'write'],
         'move_topic' => ['title' => 'Move a topic', 'read_only' => false, 'destructive' => false, 'idempotent' => true, 'source' => 'native', 'course' => true, 'level' => 'write'],
         'edit_flashcard' => ['title' => 'Change a flashcard', 'read_only' => false, 'destructive' => true, 'idempotent' => true, 'source' => 'native', 'course' => false, 'level' => 'write'],
         'set_tutoring' => ['title' => 'Change how the tutor teaches', 'read_only' => false, 'destructive' => false, 'idempotent' => true, 'source' => 'native', 'course' => false, 'level' => 'write'],
@@ -105,7 +106,7 @@ final class ToolInfo
     public const ASSIGNMENT = ['write_note', ...self::ASSIGNMENT_REQUIRED];
 
     /** @var list<string> tools that need an `assignment_id`: they work on that one assignment and nothing else */
-    public const ASSIGNMENT_REQUIRED = ['save_to_assignment', 'log_progress', 'assignment_source', 'add_assignment_source', 'confirm_assignment_understanding', 'save_assignment_plan', 'update_assignment_plan_item', 'set_stage'];
+    public const ASSIGNMENT_REQUIRED = ['save_to_assignment', 'log_progress', 'assignment_source', 'add_assignment_source', 'confirm_assignment_understanding', 'save_assignment_plan', 'update_assignment_plan_item', 'set_stage', 'set_assignment_status'];
 
     /** @return array{title: string, read_only: bool, destructive: bool, idempotent: bool, source: string, course: bool, level: string} */
     public static function of(string $name): array

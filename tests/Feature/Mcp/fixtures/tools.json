@@ -837,6 +837,25 @@
             "openWorldHint": false
         }
     },
+    "set_assignment_status": {
+        "arguments": [
+            "assignment_id",
+            "course_id",
+            "module_id",
+            "status"
+        ],
+        "required": [
+            "assignment_id",
+            "course_id",
+            "status"
+        ],
+        "hints": {
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
     "move_topic": {
         "arguments": [
             "course_id",

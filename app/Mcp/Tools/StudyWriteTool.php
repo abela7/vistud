@@ -23,14 +23,14 @@ use Illuminate\Container\Container;
 
 /**
  * What a chat app may make or change for the student so it can be their whole tutor (the owner's ask, 2026-10-24):
- * a course, a note from anything it read (a video, a page, a talk), an assignment or a dated item for the calendar,
- * a topic moved to its module, a card's wording, how the tutor teaches in this session, and the student's standing
- * rules for tutors. Each goes through the same service as the app's own pages, so the same limits apply. Nothing is
- * deleted here. One class, one tool per name.
+ * a course, a note from anything it read (a video, a page, a talk), an assignment or a dated item for the calendar
+ * and whether it is done, a topic moved to its module, a card's wording, how the tutor teaches in this session, and
+ * the student's standing rules for tutors. Each goes through the same service as the app's own pages, so the same
+ * limits apply. Nothing is deleted here. One class, one tool per name.
  */
 final class StudyWriteTool extends McpTool
 {
-    public const NAMES = ['create_course', 'create_note', 'create_assignment', 'move_topic', 'edit_flashcard', 'set_tutoring', 'set_instructions'];
+    public const NAMES = ['create_course', 'create_note', 'create_assignment', 'set_assignment_status', 'move_topic', 'edit_flashcard', 'set_tutoring', 'set_instructions'];
 
     /** The level names a student uses, to Tutoring's `quiz` keys. */
     private const LEVELS = ['beginner' => 'easy', 'intermediate' => 'normal', 'master' => 'exam'];
@@ -48,6 +48,7 @@ final class StudyWriteTool extends McpTool
             'create_course' => 'Makes a new course (a subject the student studies), with its code and term when known. Gives its course_id; then create_module for its modules.',
             'create_note' => 'Makes a new note in a course, in a module (module_id) or a folder (folder_id), from Markdown: headings, lists, tables, formulas, ```mermaid diagrams. Use it to keep what you learned from a video, a web page, a recording or a document the student shared; give its link or name as source. No study session needed.',
             'create_assignment' => 'Adds an assignment, exam, quiz, project, lab or lecture to a course, with its due date (and time) when known, so it shows on the calendar and the tutor plans around it. Gives its assignment_id for the assignment tools.',
+            'set_assignment_status' => 'Sets where a whole assignment, exam, quiz, lab or task stands: todo, doing (in progress) or done. This is what marks it done or opens it again; set_stage and the plan\'s steps do not. done takes it off the open list. Use it when the student says it is started, finished or handed in.',
             'move_topic' => 'Moves a topic into a module (module_id) or a folder (folder_id) of its course. Nothing else about it changes.',
             'edit_flashcard' => 'Changes a flashcard\'s front and/or back (flashcard_id, from make_flashcards or flashcards_due), when the student asks or it was wrong.',
             'set_tutoring' => 'Changes how the tutor teaches in this study session, and in the next ones (they start from the last): level (beginner, intermediate, master), method, check questions, pace, and the student\'s own Do and Don\'t rules. Only what the student asked for.',
@@ -63,6 +64,7 @@ final class StudyWriteTool extends McpTool
             'create_course' => ['name' => $text('Name.'), 'code' => $text('Optional, e.g. 5302COMP.'), 'term' => $text('Optional.'), 'starts_on' => $text('Optional, YYYY-MM-DD.'), 'ends_on' => $text('Optional, YYYY-MM-DD.')],
             'create_note' => ['folder_id' => $text('Optional folder id (files).'), 'title' => $text('Title.'), 'text' => $text('Markdown, at most '.WriteNoteTool::MAX_TEXT.' characters.'), 'source' => $text('Optional link or name it came from.')],
             'create_assignment' => ['title' => $text('e.g. CourseWork 01.'), 'kind' => ['type' => 'string', 'enum' => Vocabulary::ACTIVITY_KINDS], 'due_on' => $text('Optional, YYYY-MM-DD.'), 'due_time' => $text('Optional, HH:MM.')],
+            'set_assignment_status' => ['status' => ['type' => 'string', 'enum' => Activities::STATUSES]],
             'move_topic' => ['topic_id' => $text('Topic id (topics).'), 'folder_id' => $text('Optional folder id (files).')],
             'edit_flashcard' => ['flashcard_id' => $text('Card id.'), 'front' => $text('Optional new front.'), 'back' => $text('Optional new back.')],
             'set_tutoring' => [
@@ -83,6 +85,7 @@ final class StudyWriteTool extends McpTool
             'create_course' => ['name'],
             'create_note' => ['title', 'text'],
             'create_assignment' => ['title'],
+            'set_assignment_status' => ['status'],
             'move_topic' => ['topic_id'],
             'edit_flashcard' => ['flashcard_id'],
             'set_tutoring' => [],
@@ -96,6 +99,7 @@ final class StudyWriteTool extends McpTool
             'create_course' => $this->course($by, $arguments),
             'create_note' => $this->note($by, $arguments),
             'create_assignment' => $this->assignment($by, $arguments),
+            'set_assignment_status' => $this->assignmentStatus($by, $arguments),
             'move_topic' => $this->move($by, $arguments),
             'edit_flashcard' => $this->card($by, $arguments),
             'set_tutoring' => $this->tutoring($by, $arguments),
@@ -145,6 +149,25 @@ final class StudyWriteTool extends McpTool
         ], fn ($v) => $v !== null));
 
         return ['text' => "Added \"{$made->title}\" ({$made->kind}".($made->dueOn !== null ? ", due {$made->dueOn}".($made->dueTime !== null ? " {$made->dueTime}" : '') : '').", assignment_id {$made->id}).", 'structured' => ['assignment_id' => $made->id], 'type' => 'assignment', 'id' => $made->id, 'changed' => true];
+    }
+
+    /** @param  array<string, mixed>  $a */
+    private function assignmentStatus(Principal $by, array $a): array
+    {
+        $activities = self::make(Activities::class);
+        $before = $activities->find($by, self::text($a, 'assignment_id') ?? '');
+        if ($before->workspaceId !== $this->place($by, $a)[0]) {
+            throw new NotFound;
+        }
+        $status = self::text($a, 'status') ?? '';
+        if (! in_array($status, Activities::STATUSES, true)) {
+            throw new Unprocessable('validation_failed', 'status is todo, doing or done.');
+        }
+        $activities->setStatus($by, $before->id, $status);
+        $words = ['todo' => 'to do', 'doing' => 'in progress', 'done' => 'done'];
+        $changed = $before->status !== $status;
+
+        return ['text' => "\"{$before->title}\" ".($changed ? "is now {$words[$status]} (it was {$words[$before->status]})." : "is already {$words[$status]}."), 'structured' => ['assignment_id' => $before->id, 'assignment_status' => $status], 'type' => 'assignment', 'id' => $before->id, 'changed' => $changed];
     }
 
     /** @param  array<string, mixed>  $a */

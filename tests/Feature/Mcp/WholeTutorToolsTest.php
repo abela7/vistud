@@ -136,10 +136,38 @@ class WholeTutorToolsTest extends TestCase
         $this->assertStringContainsString('assignment_id', $this->text($this->callTool($this->token, 'set_stage', ['course_id' => $this->course, 'stage' => 'do'])));
     }
 
+    public function test_it_marks_an_assignment_in_progress_done_and_open_again(): void
+    {
+        $cw = app(Activities::class)->create($this->by, $this->course, ['title' => 'CourseWork 01', 'kind' => 'assignment'])->id;
+        $set = fn (string $status, ?string $course = null) => $this->tool('set_assignment_status', ['course_id' => $course ?? $this->course, 'assignment_id' => $cw, 'status' => $status]);
+        $open = fn () => $this->text($this->tool('assignments', ['course_id' => $this->course]));
+
+        $this->assertStringContainsString('is now in progress', $this->text($set('doing')));
+        $done = $set('done');
+        $this->assertSame(['recorded', 'done'], [$done->json('result.structuredContent.status'), $done->json('result.structuredContent.assignment_status')]);
+        $activity = app(Activities::class)->find($this->by, $cw);
+        $this->assertSame(['done', 'submit'], [$activity->status, $activity->stage]);
+        $this->assertStringNotContainsString('CourseWork 01', $open());
+
+        // Said twice it changes nothing, and it can be opened again.
+        $this->assertSame('unchanged', $set('done')->json('result.structuredContent.status'));
+        $this->assertSame('recorded', $set('todo')->json('result.structuredContent.status'));
+        $this->assertStringContainsString('CourseWork 01', $open());
+
+        // A wrong status, another course's id or another student's app changes nothing.
+        $this->assertTrue($set('submitted')->json('result.isError'));
+        $other = app(Workspaces::class)->create($this->by, ['name' => 'Networks'])->id;
+        $this->assertTrue($set('done', $other)->json('result.isError'));
+        $bob = $this->student(['name' => 'Bob']);
+        $token = $this->connectApp($bob, 'full')['access_token'];
+        $this->assertTrue($this->callTool($token, 'set_assignment_status', ['course_id' => $this->course, 'assignment_id' => $cw, 'status' => 'done'])->json('result.isError'));
+        $this->assertSame('todo', app(Activities::class)->find($this->by, $cw)->status);
+    }
+
     public function test_every_tool_is_listed_on_one_page(): void
     {
         $listed = $this->mcp($this->token, 'tools/list')->assertOk();
         $this->assertNull($listed->json('result.nextCursor'));
-        $this->assertCount(63, $listed->json('result.tools'));
+        $this->assertCount(64, $listed->json('result.tools'));
     }
 }
