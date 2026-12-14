@@ -3,4 +3,7 @@
 # With a tunnel token on this server, the private Cloudflare tunnel runs beside the app (the `tunnel` service).
 ROOT="${VISTUD_ROOT:-/opt/vistud}"
 [ ! -f "$ROOT/tunnel.env" ] || export COMPOSE_PROFILES=tunnel
-exec docker compose -f "$ROOT/src/deploy/docker/compose.yml" "$@"
+FILES=(-f "$ROOT/src/deploy/docker/compose.yml")
+# On a server it shares with private programs: the network deploy/docker/guard.sh watches over.
+[ ! -f "$ROOT/guarded" ] || FILES+=(-f "$ROOT/src/deploy/docker/compose.guarded.yml")
+exec docker compose "${FILES[@]}" "$@"

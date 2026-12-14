@@ -95,6 +95,11 @@ If `move` fails at any point it starts the old site again and puts the half-made
 stays stopped, with its data untouched; `move-in.sh back OLD_ADDRESS` returns to it (work done on the new server since
 stays there). Keep the old copy until the new server has its own backups, then delete it: it holds the master key.
 
+The new server may also run private programs, so ViStud is walled off there (`guard.sh`): from its network, new
+connections to the server itself and to every private network are dropped, only the internet and its own parts are
+reachable. `prepare` and `move` test every open door from inside and refuse to go on if one answers. The rules are put in
+before Docker at every start and checked each minute. Test them any time: `bash /opt/vistud/src/deploy/docker/guard.sh test`.
+
 The tunnel's public hostname must point at `http://app:8080`. Its token is kept in `/opt/vistud/tunnel.env` (mode 600).
 
 ## What is not proven yet

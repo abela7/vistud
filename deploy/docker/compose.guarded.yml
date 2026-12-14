@@ -1,0 +1,10 @@
+# Added by vistud-compose on a server ViStud shares with private programs (where /opt/vistud/guarded exists): a network
+# with a fixed name and range, so deploy/docker/guard.sh can keep everything in it away from the rest of the server.
+networks:
+  internal:
+    driver_opts:
+      com.docker.network.bridge.name: br-vistud
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 10.250.77.0/24

@@ -9,12 +9,14 @@
 #
 # The copy goes straight from server to server over SSH, and every file is compared before ViStud starts here. Until
 # then a failure starts the old site again. Nothing is deleted on the old server, and no secret is printed.
+# ViStud is kept away from everything else on this server (guard.sh); the move refuses to go on unless that is proven.
 set -euo pipefail
 
 ROOT="${VISTUD_ROOT:-/opt/vistud}"
 SRC="$ROOT/src"
 DATA="$ROOT/data"
 HELPER="${VISTUD_HELPER:-/usr/local/bin/vistud-compose}"
+GUARD="$SRC/deploy/docker/guard.sh"
 MODE="${1:-}"
 OLD="${2:-}"
 # What makes a ViStud: its data, its settings (the master key is in vistud.env) and the mark of a started erasure record.
@@ -73,12 +75,21 @@ case "$MODE" in
     nice -n 19 docker build -f "$SRC/deploy/docker/Dockerfile" -t vistud-app:local "$SRC"
     docker pull -q mysql:8.4
     docker pull -q cloudflare/cloudflared:latest
+
+    say "Building the wall between ViStud and the rest of this server, and testing it"
+    touch "$ROOT/guarded"
+    bash "$GUARD" install
+    bash "$GUARD" test
     say "READY. Nothing has changed on the old server."
     ;;
 
   move)
     docker image inspect vistud-app:local > /dev/null 2>&1 || die "Run 'prepare' first."
     [ ! -e "$DATA" ] && [ ! -e "$ROOT/vistud.env" ] || die "This server already has ViStud data in $ROOT. Nothing was changed. Ask for help."
+    [ -f "$ROOT/guarded" ] || die "The wall is not there. Run 'prepare' first."
+    say "Testing the wall between ViStud and the rest of this server"
+    bash "$GUARD" install
+    bash "$GUARD" test
     connect
     old 'test -x /usr/local/bin/vistud-compose' || die "The old site was already moved, or is not set up as expected."
     say "This takes ViStud offline while its data is copied"
@@ -125,6 +136,8 @@ case "$MODE" in
     artisan migrate --database=mysql_keys_owner --path=database/key-migrations --force
     artisan migrate --database=mysql_owner --force
     "$HELPER" up -d --wait < /dev/null
+    say "Testing the wall again, now from ViStud's real network"
+    bash "$GUARD" test
     artisan up
     curl -fsS http://127.0.0.1:18081/up > /dev/null
 
